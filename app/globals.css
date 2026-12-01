@@ -1,26 +1,43 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Lets us use dark: classes when <html class="dark"> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* LIGHT theme tokens (default) */
+@theme {
+  --color-cream: #f0ebe3;      /* page background */
+  --color-cream-dark: #e6dfd4; /* chips, borders */
+  --color-surface: #ffffff;    /* cards, panels */
+  --color-ink: #0a0c13;        /* main text */
+  --color-muted: #6b6a66;      /* secondary text */
+  --color-brand: #2563eb;
+  --color-brand-dark: #1d4ed8;
+  --color-gold: #e8b23a;
+
+  --font-display: var(--font-archivo);
+  --font-sans: var(--font-inter);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* DARK theme: the SAME token names with new values.
+   Every class like bg-cream or text-ink switches automatically. */
+.dark {
+  --color-cream: #0b0d14;
+  --color-cream-dark: #1c2030;
+  --color-surface: #151925;
+  --color-ink: #f3f1ec;
+  --color-muted: #9b9daa;
+  --color-brand: #3b82f6;      /* slightly brighter blue reads better on dark */
+  --color-brand-dark: #2563eb;
+  color-scheme: dark;          /* dark scrollbars and form controls */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.font-display {
+  font-stretch: 125%;
 }
