@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowRight, MapPin } from 'lucide-react';
 import { STUDIOS } from '@/lib/studios';
+import HeroVideo from '@/components/HeroVideo';
+import HeroCard3D from '@/components/HeroCard3D';
 
 const heroStudio = STUDIOS.find((s) => s.id === 'aura') ?? STUDIOS[0];
 
@@ -13,21 +15,11 @@ const STATS = [
 export default function Hero() {
   return (
     <section className="relative isolate flex items-center overflow-hidden sm:min-h-[88vh]">
-      <video
-        src={heroStudio.video}
-        poster={heroStudio.poster}
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        aria-hidden="true"
-        className="absolute inset-0 -z-20 h-full w-full object-cover"
-      />
+      <HeroVideo src={heroStudio.video} poster={heroStudio.poster} />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-cream/30 via-cream/10 to-cream" />
 
       <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-10 sm:px-6 sm:py-20 lg:px-8">
-        <div className="max-w-2xl rounded-[1.75rem] border border-white/40 bg-cream/80 p-5 shadow-2xl backdrop-blur-xl sm:rounded-[2rem] sm:p-12">
+        <HeroCard3D className="max-w-2xl rounded-[1.75rem] border border-white/40 bg-cream/80 p-5 shadow-2xl backdrop-blur-xl sm:rounded-[2rem] sm:p-12">
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface/80 px-3 py-1.5 text-xs font-medium">
             <MapPin className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
             Media City · DIFC · SZR
@@ -79,7 +71,7 @@ export default function Hero() {
               </div>
             ))}
           </dl>
-        </div>
+        </HeroCard3D>
       </div>
     </section>
   );

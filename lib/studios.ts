@@ -158,3 +158,36 @@ export const STUDIOS: Studio[] = [
     bookingUrl: bookingLink('6ad0f71b-3f42-4901-80e6-a4c3b8363c2f'),
   },
 ];
+
+/* ---------- Use cases ("what are you recording?") ---------- */
+
+export type UseCase = 'interview' | 'solo' | 'panel' | 'corporate';
+
+export const USE_CASE_LABELS: Record<UseCase, string> = {
+  interview: 'Interview',
+  solo: 'Solo',
+  panel: 'Panel',
+  corporate: 'Corporate',
+};
+
+export const USE_CASE_IDS = Object.keys(USE_CASE_LABELS) as UseCase[];
+
+// Based on each set's description on podcasthub.ae
+const USE_CASES_BY_STUDIO: Record<string, UseCase[]> = {
+  view: ['interview', 'solo'],
+  aura: ['panel', 'interview'],
+  delegate: ['corporate', 'panel'],
+  amber: ['interview'],
+  'inner-space': ['solo'],
+  dunkin: ['interview'],
+  'the-lounge': ['interview'],
+  'the-boardroom': ['corporate', 'interview'],
+  'the-study': ['solo'],
+};
+
+export const getUseCases = (studioId: string): UseCase[] => USE_CASES_BY_STUDIO[studioId] ?? [];
+
+export const SESSION_PRICE = 440;
+export const WHATSAPP_NUMBER = '971521342699';
+export const whatsappLink = (message: string) =>
+  `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;

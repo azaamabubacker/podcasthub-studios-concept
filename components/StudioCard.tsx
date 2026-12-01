@@ -2,21 +2,21 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { MapPin, Users, Play } from 'lucide-react';
+import { Check, ImageOff, MapPin, Play, Plus, Users } from 'lucide-react';
 import { LOCATIONS, type Studio } from '@/lib/studios';
+import { prefersDataSaver, prefersReducedMotion } from '@/lib/media';
 
 type Props = {
   studio: Studio;
   onSelect: (studio: Studio) => void;
+  isCompared: boolean;
+  canCompare: boolean; // false when 3 sets are already selected
+  onToggleCompare: (studio: Studio) => void;
 };
 
-// Helpers live OUTSIDE the component, so they aren't recreated on every render
 function startVideo(video: HTMLVideoElement | null, onStart: () => void) {
-  if (!video) return;
-  video
-    .play()
-    .then(onStart)
-    .catch(() => {});
+  if (!video || prefersDataSaver()) return; // respect data saver mode
+  video.play().then(onStart).catch(() => {});
 }
 
 function stopVideo(video: HTMLVideoElement | null, onStop: () => void) {
@@ -26,18 +26,19 @@ function stopVideo(video: HTMLVideoElement | null, onStop: () => void) {
   onStop();
 }
 
-export default function StudioCard({ studio, onSelect }: Props) {
+export default function StudioCard({ studio, onSelect, isCompared, canCompare, onToggleCompare }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const cardRef = useRef<HTMLElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const location = LOCATIONS[studio.location];
 
   // On touch devices (no hover), play when the card is mostly visible
   useEffect(() => {
     const isTouch = window.matchMedia('(hover: none)').matches;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!isTouch || reducedMotion || !cardRef.current) return;
+    if (!isTouch || prefersReducedMotion() || !cardRef.current) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -46,7 +47,6 @@ export default function StudioCard({ studio, onSelect }: Props) {
       },
       { threshold: 0.6 },
     );
-
     observer.observe(cardRef.current);
     return () => observer.disconnect();
   }, []);
@@ -62,43 +62,73 @@ export default function StudioCard({ studio, onSelect }: Props) {
       className="group flex h-full flex-col overflow-hidden rounded-3xl bg-surface shadow-sm ring-1 ring-ink/10 transition-shadow duration-300 hover:shadow-xl"
     >
       {/* ---------- Media ---------- */}
-      <div className="relative aspect-[4/3] overflow-hidden">
-        <Image
-          src={studio.poster}
-          alt={`${studio.name} podcast set at ${location.name}`}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover transition-transform duration-700 group-hover:scale-105"
-        />
+      <div className="relative aspect-[4/3] overflow-hidden bg-cream-dark">
+        {imageFailed ? (
+          // Fallback if the photo can't load: never show a broken image
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted">
+            <ImageOff className="h-8 w-8" aria-hidden="true" />
+            <span className="text-xs">Photo unavailable</span>
+          </div>
+        ) : (
+          <Image
+            src={studio.poster}
+            alt={`${studio.name} podcast set at ${location.name}`}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            onError={() => setImageFailed(true)}
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        )}
 
-        <video
-          ref={videoRef}
-          src={studio.video}
-          muted
-          loop
-          playsInline
-          preload="none"
-          aria-hidden="true"
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
-            isPlaying ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
+        {!videoFailed && (
+          <video
+            ref={videoRef}
+            src={studio.video}
+            muted
+            loop
+            playsInline
+            preload="none"
+            aria-hidden="true"
+            onError={() => setVideoFailed(true)}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+              isPlaying ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        )}
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
-        <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-surface/80 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur-md">
+        <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-surface/85 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur-md">
           <MapPin className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
           {location.name}
         </span>
 
-        <span
-          className={`absolute bottom-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white backdrop-blur-md transition-opacity duration-300 ${
-            isPlaying ? 'opacity-0' : 'opacity-100'
+        {/* Compare toggle */}
+        <button
+          type="button"
+          onClick={() => onToggleCompare(studio)}
+          disabled={!isCompared && !canCompare}
+          aria-pressed={isCompared}
+          aria-label={isCompared ? `Remove ${studio.name} from compare` : `Add ${studio.name} to compare`}
+          title={!isCompared && !canCompare ? 'You can compare up to 3 sets' : undefined}
+          className={`absolute right-4 top-4 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition disabled:cursor-not-allowed disabled:opacity-50 ${
+            isCompared ? 'bg-brand text-white' : 'bg-surface/85 text-ink hover:bg-surface'
           }`}
         >
-          <Play className="h-3 w-3 fill-white" aria-hidden="true" />
-          Preview
-        </span>
+          {isCompared ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          {isCompared ? 'Added' : 'Compare'}
+        </button>
+
+        {!videoFailed && (
+          <span
+            className={`absolute bottom-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white backdrop-blur-md transition-opacity duration-300 ${
+              isPlaying ? 'opacity-0' : 'opacity-100'
+            }`}
+          >
+            <Play className="h-3 w-3 fill-white" aria-hidden="true" />
+            Preview
+          </span>
+        )}
       </div>
 
       {/* ---------- Content ---------- */}

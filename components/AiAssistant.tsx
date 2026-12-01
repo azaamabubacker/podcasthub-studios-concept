@@ -5,7 +5,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Send, Sparkles, X } from 'lucide-react';
 import { getReply, SUGGESTIONS, type Reply } from '@/lib/assistant';
-import { LOCATIONS } from '@/lib/studios';
+import { LOCATIONS, STUDIOS } from '@/lib/studios';
+import { track } from '@/lib/analytics';
+import type { AssistantResponse } from '@/app/api/assistant/route';
 
 type Message = { id: number; role: 'user' | 'assistant' } & Reply;
 
@@ -23,7 +25,7 @@ export default function AiAssistant() {
 
   const nextId = useRef(1);                       // REF: a counter that shouldn't re-render
   const endRef = useRef<HTMLDivElement>(null);    // REF: to scroll to the newest message
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [source, setSource] = useState<'llm' | 'rules'>('rules'); // shown in the header
 
   // Auto-scroll to the newest message
   useEffect(() => {
@@ -38,29 +40,48 @@ export default function AiAssistant() {
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen]);
 
-  // CLEANUP: cancel a pending reply if the component unmounts
-  useEffect(() => () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-  }, []);
-
-  const ask = (question: string) => {
+  const ask = async (question: string) => {
     const trimmed = question.trim();
     if (!trimmed || isTyping) return;
+
+    // Last few turns give the AI context ("and for 4 people?")
+    const history = messages.slice(-6).map((m) => ({ role: m.role, text: m.text }));
 
     setMessages((prev) => [...prev, { id: nextId.current++, role: 'user', text: trimmed }]);
     setInput('');
     setIsTyping(true);
+    track('assistant_question');
 
-    // Small delay so it feels like the assistant is "thinking"
-    timeoutRef.current = setTimeout(() => {
-      setMessages((prev) => [...prev, { id: nextId.current++, role: 'assistant', ...getReply(trimmed) }]);
-      setIsTyping(false);
-    }, 700);
+    let reply: Reply;
+    try {
+      // Wait for the server AND at least 500ms, so the typing dots don't just flash
+      const [response] = await Promise.all([
+        fetch('/api/assistant', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: trimmed, history }),
+        }),
+        new Promise((resolve) => setTimeout(resolve, 500)),
+      ]);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as AssistantResponse;
+      setSource(data.source);
+      reply = {
+        text: data.text,
+        studios: data.studioIds?.map((id) => STUDIOS.find((s) => s.id === id)).filter((s) => s !== undefined),
+        link: data.link,
+      };
+    } catch {
+      reply = getReply(trimmed); // offline or server error: answer locally
+    }
+
+    setMessages((prev) => [...prev, { id: nextId.current++, role: 'assistant', ...reply }]);
+    setIsTyping(false);
   };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    ask(input);
+    void ask(input);
   };
 
   return (
@@ -86,7 +107,7 @@ export default function AiAssistant() {
               </span>
               <div className="flex-1">
                 <p className="font-semibold leading-tight">PodcastHub Assistant</p>
-                <p className="text-xs text-white/75">Demo · answers from studio data</p>
+                <p className="text-xs text-white/75">{source === 'llm' ? 'AI · answers from studio data' : 'Demo · answers from studio data'}</p>
               </div>
               <button
                 type="button"
@@ -111,7 +132,7 @@ export default function AiAssistant() {
                     <button
                       key={s}
                       type="button"
-                      onClick={() => ask(s)}
+                      onClick={() => void ask(s)}
                       className="rounded-full border border-brand/30 px-3 py-1.5 text-xs font-medium text-brand transition hover:bg-brand hover:text-white"
                     >
                       {s}
@@ -164,7 +185,10 @@ export default function AiAssistant() {
       {/* ---------- Floating button ---------- */}
       <motion.button
         type="button"
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={() => {
+          if (!isOpen) track('assistant_opened');
+          setIsOpen((open) => !open);
+        }}
         aria-label={isOpen ? 'Close assistant' : 'Open AI assistant'}
         aria-expanded={isOpen}
         aria-controls="ai-assistant"
